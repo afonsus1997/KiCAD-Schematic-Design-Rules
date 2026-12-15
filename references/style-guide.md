@@ -90,6 +90,10 @@ Every circuit on a child sheet lives in a **section box**.
   - It holds every hierarchical label. Each one sits on a short wire stub with the **matching local label** on the other end. Buses come first in the left column, single nets in the next column(s).
   - The circuit sections then use **only local labels**.
 - **Nothing outside boxes** except the Sheet Ports box itself, and nothing outside the page frame. That includes pasted images: they must fit inside the frame.
+- **Nothing crosses the sheet's own elements.** No wire, bus, label, text, box, image or part may cross or overlap:
+  - the drawing frame (10 mm in from the paper edge);
+  - the title block (bottom-right, 77 × 26.5 mm inside the frame);
+  - a hierarchical sheet symbol. Wires meet a sheet symbol only at its pins; route around it, never through it, and keep labels and notes off its body.
 - **Dotted sub-boxes** (`type dot`) are allowed inside a section, for an optional sub-circuit or a bracket around a DNP option.
 
 ## 4. Placement and signal flow
@@ -138,6 +142,7 @@ Every circuit on a child sheet lives in a **section box**.
 | **Avoid 4-way junctions** | 1489 T-junctions vs 93 four-way (6 %). A 4-way dot can be misread as a crossing. Split it into two T-junctions one grid step apart, unless that makes the drawing harder to follow (dense connector ties, bus breakouts). |
 | **Labels in columns** | 80 % of labels share their x with at least two others. Extend the stubs so a section's labels line up in one column (typical stubs 15–19 mm, 19.05 most common) at the section's edge, left- or right-justified as one group. |
 | **Pins leave along their axis** | A pin never connects directly to a wire running across it. **Passives** (R, C, L, D, ferrites, fuses): the wire at each pin continues in the pin's own direction for at least one grid unit (1.27 mm). A vertical cap on a horizontal rail hangs 1.27 mm below it on a vertical stub, with the junction on the rail, never with its pin end on the rail. **Any part:** a pin end never lands in the middle of a wire (a T on the pin). An IC pin may turn a corner right at its end, because the pin line is already the stub. Test points are dots on a wire by design. Measured: violations in only 4 of 129 recent sheets. |
+| **Labels are underlined by their wire** | Every local label sits at the **free end** of a wire, and that wire runs under the **whole length of the text**, so the label reads as connected at a glance. The text points back along the wire toward the connection, never away from it into empty space. Measured: 2929 of 2941 hand-drawn labels (99.6 %). A label hanging off the end of a short stub, or with its text pointing away from the wire, is wrong: flip it and lengthen the stub (about 1.27 mm per character, rounded up to the grid). Hierarchical and global labels connect at their flag instead. |
 | **Never pin to pin** | A net never lands directly on a pin. Between a power/ground symbol and a pin, between two part pins, and between a test point and a pin there is always **at least one grid unit (1.27 mm) of wire**. 1.27 mm is the usual stub (396 of the measured power→passive connections; 2.54 mm in 62, direct only in 35). |
 | Between sections, same sheet | **Local labels** on short wire stubs: 2.54–10 mm from the pin, label at the free end. Avoid putting a label directly on a pin. |
 | Between sheets | Hierarchical labels (only inside the Sheet Ports box) and sheet pins. |

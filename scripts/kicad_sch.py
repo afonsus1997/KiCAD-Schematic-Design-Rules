@@ -25,6 +25,7 @@ Nothing here touches the netlist logic: run kicad-cli ERC/netlist after every ed
 """
 import glob
 import os
+import math
 import re
 import shutil
 import sys
@@ -133,6 +134,17 @@ def label(name, x, y, ang=0):
     House style: horizontal labels (0/180) unless the wire is vertical and space is tight."""
     return ('\n\t(label "%s"\n\t\t(at %s %s %d)\n\t\t(effects\n\t\t\t(font\n\t\t\t\t(size 1.27 1.27)\n'
             '\t\t\t)\n\t\t\t(justify %s)\n\t\t)\n\t\t(uuid "%s")\n\t)') % (esc(name), fmt(x), fmt(y), ang, LABEL_JUST[ang], U())
+
+
+def label_stub(name, x, y, side, length=None):
+    """House-style label: a wire from the connection point (x, y) out to `side`
+    ('left', 'right', 'up', 'down') long enough to underline the whole text, with the label at
+    the wire's free end and its text pointing back along the wire. Returns wire + label."""
+    n = len(re.sub(r'~\{|\}|\{', '', name))
+    L = length or max(5.08, math.ceil((n * 1.27 + 1.27) / GRID) * GRID)
+    dx, dy, ang = {'left': (-1, 0, 0), 'right': (1, 0, 180), 'up': (0, -1, 270), 'down': (0, 1, 90)}[side]
+    ex, ey = snap(x + dx * L), snap(y + dy * L)
+    return wire(ex, ey, x, y) + label(name, ex, ey, ang)
 
 
 def hlabel(name, x, y, ang=0, shape='input'):
@@ -458,6 +470,46 @@ class Sheet:
         else:
             i = self.s.rstrip().rfind('\n)')
         self.s = self.s[:i] + txt + self.s[i:]
+
+    def shift_region(self, x1, y1, x2, y2, dx, dy, skip=()):
+        """Move everything anchored inside the rectangle (x1,y1)-(x2,y2) by (dx, dy): parts with
+        their fields, labels, texts, junctions, no-connects, boxes, sheet symbols. Wire, bus and
+        polyline points inside the region move; points outside stay, so wires that leave the
+        region stretch (keep dx or dy zero for those, or they turn diagonal). `skip` = substrings
+        identifying blocks to leave alone. Use it to rebalance a page: move boxes, not parts."""
+        assert on_grid(dx) and on_grid(dy), 'shift by multiples of the 1.27 mm grid'
+        inside = lambda x, y: x1 - 1e-6 <= x <= x2 + 1e-6 and y1 - 1e-6 <= y <= y2 + 1e-6
+        mv = lambda m: '(%s %s %s' % (m.group(1), fmt(round(float(m.group(2)) + dx, 4)), fmt(round(float(m.group(3)) + dy, 4)))
+        movable = ('symbol', 'label', 'hierarchical_label', 'global_label', 'text', 'text_box', 'junction',
+                   'no_connect', 'bus_entry', 'rectangle', 'sheet', 'image', 'table')
+        out, i, moved = [], 0, 0
+        for m in re.finditer(r'\n\t\((\w+)', self.s):
+            if m.start() < i:
+                continue
+            k = m.start() + 2
+            end = block_at(self.s, k)
+            kind, blk = m.group(1), self.s[k:end]
+            if any(t in blk for t in skip):
+                continue
+            new = None
+            if kind in ('wire', 'bus', 'polyline'):
+                def pt(mm):
+                    x, y = float(mm.group(1)), float(mm.group(2))
+                    if inside(x, y):
+                        return '(xy %s %s)' % (fmt(round(x + dx, 4)), fmt(round(y + dy, 4)))
+                    return mm.group(0)
+                new = re.sub(r'\(xy ([-\d.]+) ([-\d.]+)\)', pt, blk)
+            elif kind in movable:
+                a0 = re.search(r'\((at|start) ([-\d.]+) ([-\d.]+)', blk)
+                if a0 and inside(float(a0.group(2)), float(a0.group(3))):
+                    new = re.sub(r'\((at|start|end|xy) ([-\d.]+) ([-\d.]+)', mv, blk)
+            if new is not None and new != blk:
+                out.append((k, end, new))
+                moved += 1
+            i = end
+        for k, end, new in reversed(out):
+            self.s = self.s[:k] + new + self.s[end:]
+        return moved
 
     def save(self):
         block_at(self.s, self.s.find('('))       # balanced?

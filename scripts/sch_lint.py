@@ -229,9 +229,16 @@ def lint(fn):
     is_child = bool(kids(t, 'hierarchical_label'))
     has_sheets = bool(kids(t, 'sheet'))
 
+    FR = 10.0                                   # drawing-frame margin (KiCad default worksheet)
+    TB = (W - FR - 77.0, H - FR - 26.5)         # title block: bottom-right 77 x 26.5 mm
+
     def inpage(x, y, what):
         if not (0 <= x <= W and 0 <= y <= H):
             R.add('ERROR', 'page', '%s outside the page (%.2f, %.2f)' % (what, x, y), (x, y))
+        elif not (FR <= x <= W - FR and FR <= y <= H - FR):
+            R.add('ERROR', 'page', '%s outside the drawing frame (%.2f, %.2f)' % (what, x, y), (x, y))
+        elif x > TB[0] and y > TB[1]:
+            R.add('WARN', 'page', '%s inside the title block (%.2f, %.2f)' % (what, x, y), (x, y))
 
     # ---- rectangles / section titles
     for r in kids(t, 'rectangle'):
@@ -267,7 +274,7 @@ def lint(fn):
         a = at(x)
         sz = fsize(x)
         s = x[1]
-        bb = text_box(a[0], a[1], s, sz, a[2] if len(a) > 2 else 0, justify(x) or ['left', 'bottom'])
+        bb = text_box(a[0], a[1], s, sz, a[2] if len(a) > 2 else 0, justify(x) or ['center'])  # no justify = centred
         texts.append((bb, 'text', s[:30]))
         inpage(bb[2], bb[3], 'text "%s"' % s[:30])
         if abs(sz - 1.905) < 0.01:
@@ -489,16 +496,30 @@ def lint(fn):
     for pt in jset:
         deg = ends[pt] + 2 * sum(1 for p, q in WS if pt not in (p, q) and min(p[0], q[0]) <= pt[0] <= max(p[0], q[0])
                                  and min(p[1], q[1]) <= pt[1] <= max(p[1], q[1]) and (p[0] == q[0] == pt[0] or p[1] == q[1] == pt[1]))
-        deg += len(pin_at.get(pt, []))
+        deg += len({r for r, _ in pin_at.get(pt, [])})    # stacked pins of one part = one branch
         if deg >= 4:
             R.add('INFO', 'junction-4way', '4-way junction: split into two T-junctions one grid step apart unless that reads worse', pt)
 
     # ---- page balance: block of section boxes centred left-right, top/left anchored
-    big = [b for b, ty in rects if (b[2] - b[0]) * (b[3] - b[1]) > 200]
+    # the Sheet Ports box (solid) is anchored top-left by rule: balance the dashed section boxes
+    big = [b for b, ty in rects if (b[2] - b[0]) * (b[3] - b[1]) > 200 and ty in ('dash', 'dot')]
+    if not big:
+        big = [b for b, ty in rects if (b[2] - b[0]) * (b[3] - b[1]) > 200]
+    for sh in kids(t, 'sheet'):                 # sheet symbols count as blocks on hierarchy pages
+        a0, sz = at(sh), kid(sh, 'size')
+        big.append((a0[0], a0[1], a0[0] + float(sz[1]), a0[1] + float(sz[2])))
+    for tb in kids(t, 'text_box'):              # bordered text panels (spec sheets)
+        st = kid(tb, 'stroke')
+        wd = kid(st, 'width') if st else None
+        if wd and float(wd[1]) >= 0:
+            a0, sz = at(tb), kid(tb, 'size')
+            if float(sz[1]) * float(sz[2]) > 200:
+                big.append((a0[0], a0[1], a0[0] + float(sz[1]), a0[1] + float(sz[2])))
     if len(big) >= 2 and W > H:
         x1, y1, x2, y2 = min(b[0] for b in big), min(b[1] for b in big), max(b[2] for b in big), max(b[3] for b in big)
         if abs((x1 + x2) / 2 - W / 2) > 15:
             R.add('INFO', 'layout', 'block of boxes is off-centre left-right (margins %.0f / %.0f mm): rebalance' % (x1, W - x2), (x1, y1))
+        y1 = min([y1] + [b[1] for b, ty in rects if (b[2] - b[0]) * (b[3] - b[1]) > 200])
         if y1 > 35:
             R.add('INFO', 'layout', 'first row starts %.0f mm from the top: anchor it about 18-20 mm down' % y1, (x1, y1))
 
@@ -528,6 +549,60 @@ def lint(fn):
                 continue
             if overlap(a, bb, 0.35):
                 R.add('WARN', 'overlap', 'text "%s" over the body of %s' % (wa, ref), (round(a[0], 2), round(a[1], 2)))
+
+    # ---- nothing crosses a sheet symbol: wires, buses, texts, labels and part bodies stay off it
+    for sh in kids(t, 'sheet'):
+        a0, sz = at(sh), kid(sh, 'size')
+        sb = (a0[0] + 0.05, a0[1] + 0.05, a0[0] + float(sz[1]) - 0.05, a0[1] + float(sz[2]) - 0.05)
+        nm = next((p[2] for p in kids(sh, 'property') if p[1] in ('Sheetname', 'Sheet name')), 'sheet')
+        for k in ('wire', 'bus', 'polyline'):
+            for w in kids(t, k):
+                pts = [(float(q[1]), float(q[2])) for q in kids(kid(w, 'pts'), 'xy')]
+                for p, q in zip(pts, pts[1:]):
+                    lo = (min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1]))
+                    if lo[0] < sb[2] and lo[2] > sb[0] and lo[1] < sb[3] and lo[3] > sb[1]:
+                        R.add('WARN', 'sheet-cross', '%s crosses sheet symbol "%s"' % (k, nm), p)
+                        break
+        tb = (sb[0] + 1.27, sb[1] + 1.27, sb[2] - 1.27, sb[3] - 1.27)     # text widths are estimates
+        for bb, owner, what in texts:
+            if overlap(bb, tb):
+                R.add('WARN', 'sheet-cross', 'text "%s" over sheet symbol "%s"' % (what, nm), (round(bb[0], 2), round(bb[1], 2)))
+        for bb, ref in bodies:
+            if overlap(bb, sb):
+                R.add('WARN', 'sheet-cross', '%s over sheet symbol "%s"' % (ref, nm), (round(bb[0], 2), round(bb[1], 2)))
+
+    # ---- every local label sits on (is underlined by) a wire or bus at least as long as its text
+    US = []
+    for k in ('wire', 'bus'):
+        for w in kids(t, k):
+            pts = [(round(float(q[1]), 2), round(float(q[2]), 2)) for q in kids(kid(w, 'pts'), 'xy')]
+            US += list(zip(pts, pts[1:]))
+    for lb in kids(t, 'label'):
+        a0 = at(lb)
+        x, y = round(a0[0], 2), round(a0[1], 2)
+        ang = int(round(a0[2] if len(a0) > 2 else 0)) % 360
+        dx, dy = {0: (1, 0), 180: (-1, 0), 90: (0, -1), 270: (0, 1)}.get(ang, (1, 0))
+        need = len(re.sub(r'~\{|\}|\{', '', lb[1])) * fsize(lb) * CHAR_W
+        # collinear wire/bus pieces on the label's line, merged, walked from the anchor along the text
+        if dy == 0:
+            iv = sorted((min(p[0], q[0]), max(p[0], q[0])) for p, q in US if p[1] == q[1] == y and p[0] != q[0])
+            c = x
+        else:
+            iv = sorted((min(p[1], q[1]), max(p[1], q[1])) for p, q in US if p[0] == q[0] == x and p[1] != q[1])
+            c = y
+        sgn = dx if dy == 0 else dy
+        reach, moved = c, True
+        while moved:
+            moved = False
+            for lo, hi in iv:
+                if sgn > 0 and lo <= reach + 1e-6 < hi:
+                    reach, moved = hi, True
+                if sgn < 0 and hi >= reach - 1e-6 > lo:
+                    reach, moved = lo, True
+        run = abs(reach - c)
+        if run < 0.7 * need:
+            R.add('WARN', 'label-underline', 'label "%s" is not underlined by its wire (%.1f of ~%.0f mm): run the wire the full length of the text'
+                  % (lb[1], run, need), (x, y))
 
     # ---- sections: parts outside boxes
     if not has_sheets and rects:

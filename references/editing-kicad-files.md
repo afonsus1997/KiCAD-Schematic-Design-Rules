@@ -84,3 +84,17 @@ Claude edits schematics as text through Python scripts that use `scripts/kicad_s
   - Prefer the KiCad stock footprint when it is the same package.
   - Custom footprints go to the matching `<Org>_<Category>.pretty` of your own footprint library, based on a stock footprint where possible (e.g. `R_2512_6332Metric_Kelvin`).
 - **Never commit** library or project changes unless the user asks.
+
+## Rebalancing a page
+
+- `Sheet.shift_region(x1, y1, x2, y2, dx, dy, skip=())` moves everything anchored inside the rectangle by a multiple of the 1.27 mm grid: parts with their fields, labels, texts, junctions, no-connects, boxes and sheet symbols. Wire points inside move; points outside stay.
+- Move boxes, not parts. Pick regions that hold a whole box, and shift in an order that never drops one box onto another box's old area before that box has moved.
+- To grow a box instead, `skip` its rectangle and title, shift the contents, then rewrite the rectangle's `start`/`end`.
+- After any shift, confirm the netlist is identical (same node sets per net) and render the page.
+
+## Labels
+
+- Use `label_stub(name, x, y, side)` from the connection point: it draws a wire long enough to underline the whole name (about 1.27 mm per character, on the grid) and puts the label at the wire's free end with the text pointing back toward the connection.
+- Angles: label at the left end of a wire = 0; right end = 180; top end of a vertical wire = 270 (text runs down); bottom end = 90 (text runs up).
+- A wire end with nothing on it is a dangling end in ERC, so the label always goes on the **free** end, never at the connection with the wire sticking out past it.
+
