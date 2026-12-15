@@ -72,8 +72,10 @@ The feedback network sits above the amplifier. Reference, Value and Tolerance/Vo
 
 ![Voltage reference and buffer](docs/images/example-analog-vref.png)
 
-### Never pin to pin
+### Never pin to pin, never side-on
 A net never lands directly on a pin. Between a power or ground symbol and a capacitor or resistor pin there is always at least **one grid unit (1.27 mm) of wire**, and the same goes between two parts' pins or a test point and a pin. That is how almost every passive in the sheets above is connected.
+
+A pin also never connects directly to a wire running across it. A passive leaves along its own axis on a wire of at least one grid unit: a vertical resistor or capacitor reaches a horizontal rail through a short vertical stub, never by sitting on the rail. No pin ever lands in the middle of a wire. IC pins may turn a corner at their end, and test points are dots on a wire by design. Only 4 of 129 recent hand-made sheets break this.
 
 ### Connectors and buses
 Connectors are drawn as pin columns with short stubs to local labels. Paired power and ground pins are tied together. Every unused pin gets a no-connect X.
@@ -206,9 +208,11 @@ sh = Sheet('path/to/project/sch/sensing.kicad_sch')       # refuses if KiCad has
 a  = section('VBUS Sense', 20.32, 17.78, 85.09, 58.42)     # dashed box + bold 1.905 title
 a += sh.supply('VBUS_RAW', 40.64, 30.48)                  # R1 top pin; symbol lands 1.27 mm above
 a += sh.resistor('R1', 40.64, 33.02, '100k', mpn='0402WGF1003TCE', lcsc='C25741')
-a += wire(40.64, 35.56, 40.64, 40.64) + junction(40.64, 40.64) + wire(40.64, 40.64, 58.42, 40.64)
-a += sh.resistor('R2', 40.64, 43.18, '33k', mpn='0402WGF3302TCE', lcsc='C25779')
-a += sh.gnd('GND', 40.64, 45.72)                         # pin coordinate: adds the 1.27 mm stub
+a += wire(40.64, 35.56, 40.64, 40.64)                     # R1 bottom pin down to the node
+a += junction(40.64, 40.64) + wire(40.64, 40.64, 58.42, 40.64)
+a += wire(40.64, 40.64, 40.64, 43.18)                     # 1.27 mm+ vertical stub: R2 never touches
+a += sh.resistor('R2', 40.64, 45.72, '33k', mpn='0402WGF3302TCE', lcsc='C25779')  # the horizontal wire
+a += sh.gnd('GND', 40.64, 48.26)                          # pin coordinate: adds the 1.27 mm stub
 a += label('VBUS_SENSE', 58.42, 40.64, 0)
 sh.insert(a)
 sh.save()
@@ -221,7 +225,7 @@ Then run `verify.sh` and `render.py`, and look at the result.
 | Severity | Checks |
 |---|---|
 | ERROR | Item off the 1.27 grid. Item outside the page. Duplicate section title on one sheet. |
-| WARN | Missing or misnamed `MANUFACTURER_PART_NUMBER` / `LCSC` on a BOM part. Power symbol, test point or part directly on a pin (no wire). Non-house text size. Section title not bold or outside a box. Missing Sheet Ports box. Global labels. Upside-down power symbol. Diagonal wire. Placeholder value. Missing footprint. Text overlapping text or a symbol body. Parts outside every section box. Sheet with many parts and no boxes. |
+| WARN | Missing or misnamed `MANUFACTURER_PART_NUMBER` / `LCSC` on a BOM part. Passive pin joining a wire side-on, or any pin landing mid-wire. Power symbol, test point or part directly on a pin (no wire). Non-house text size. Section title not bold or outside a box. Missing Sheet Ports box. Global labels. Upside-down power symbol. Diagonal wire. Placeholder value. Missing footprint. Text overlapping text or a symbol body. Parts outside every section box. Sheet with many parts and no boxes. |
 | INFO | Label sitting directly on a pin. Hidden Tolerance/Voltage. Sideways power symbols. Non-UPPER_SNAKE labels. Title inset differs. Circuitry on the root sheet. |
 
 Text sizes are estimated from KiCad's stroke-font metrics, so confirm overlap findings on the render. Electrical problems (dangling wires, unconnected pins, merged nets) are ERC's job; `verify.sh` runs both.

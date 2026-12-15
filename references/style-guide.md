@@ -127,6 +127,7 @@ Every circuit on a child sheet lives in a **section box**.
 | Item | Rule |
 |---|---|
 | Inside a section | Wires, 90° bends only, **junction dot on every T**. |
+| **Pins leave along their axis** | A pin never connects directly to a wire running across it. **Passives** (R, C, L, D, ferrites, fuses): the wire at each pin continues in the pin's own direction for at least one grid unit (1.27 mm). A vertical cap on a horizontal rail hangs 1.27 mm below it on a vertical stub, with the junction on the rail, never with its pin end on the rail. **Any part:** a pin end never lands in the middle of a wire (a T on the pin). An IC pin may turn a corner right at its end, because the pin line is already the stub. Test points are dots on a wire by design. Measured: violations in only 4 of 129 recent sheets. |
 | **Never pin to pin** | A net never lands directly on a pin. Between a power/ground symbol and a pin, between two part pins, and between a test point and a pin there is always **at least one grid unit (1.27 mm) of wire**. 1.27 mm is the usual stub (396 of the measured power→passive connections; 2.54 mm in 62, direct only in 35). |
 | Between sections, same sheet | **Local labels** on short wire stubs: 2.54–10 mm from the pin, label at the free end. Avoid putting a label directly on a pin. |
 | Between sheets | Hierarchical labels (only inside the Sheet Ports box) and sheet pins. |

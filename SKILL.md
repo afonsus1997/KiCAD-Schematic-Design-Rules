@@ -83,7 +83,7 @@ Scripts live in `scripts/` (this skill's folder):
    - **Signal flow** left to right. Supplies point up above their part, grounds point down below, unless another orientation reads better.
    - **Clearances:**
      - A vertical passive needs about 8 mm to its right for Reference/Value/Tolerance.
-     - Every pin gets at least 1.27 mm of wire before it meets a power symbol, another pin or a test point. Give `gnd()`/`supply()` the pin coordinate: they add the stub.
+     - Every pin gets at least 1.27 mm of wire **along its own axis** before it meets a power symbol, another pin, a test point or a perpendicular wire. A cap on a horizontal rail sits 1.27 mm below it, on a vertical stub. Give `gnd()`/`supply()` the pin coordinate: they add the stub.
      - A ground symbol plus its name needs 7.62 mm below the pin; a supply plus its name needs 7.62 mm above.
      - A label is about 1.2 mm × its number of characters long.
      - Leave at least 2.54 mm between any two texts.
@@ -146,7 +146,7 @@ For deeper electrical analysis, other skills can help if they are installed, e.g
 | Sections | Dashed boxes, title at (+2.794, +4.064) inside, 3.81 mm gaps, unique titles, nothing outside a box. A solid **Sheet Ports** box holds all hierarchical labels, each with a matching local label. |
 | Root sheet | Left-to-right block diagram of sheet symbols, wired pin to pin, plus mounting holes. Files in `sch/snake_case.kicad_sch`. Repeated circuits are one file used N times. |
 | Power symbols | Supplies point up, grounds point down by default; rotate them when that reads better. A local ground symbol per part. Rails `VCC3V3`, `AVCC_5V`, `_RAW`; distinct grounds joined only by NetTie with a note. An `ERC power flags` corner. |
-| Wiring and labels | **Never pin to pin**: at least 1.27 mm of wire between any pin and a power symbol, label, test point or other pin. Wires inside a section, junction on every T, 90° bends. Local labels between sections. No global labels. Struct buses `NAME{ALIAS}` with 45° entries. No-connect on every unused pin. |
+| Wiring and labels | **Pins leave along their axis**: a passive's pin never sits on a wire running across it (a vertical cap meets a horizontal rail through ≥ 1.27 mm of vertical wire), and no pin lands mid-wire as a T. **Never pin to pin**: at least 1.27 mm of wire between any pin and a power symbol, label, test point or other pin. Wires inside a section, junction on every T, 90° bends. Local labels between sections. No global labels. Struct buses `NAME{ALIAS}` with 45° entries. No-connect on every unused pin. |
 | Nets | UPPER_SNAKE, `~{ACTIVE_LOW}`, `_P/_N`. |
 | **BOM fields (mandatory)** | Every part that goes in the BOM (in_bom; not power symbols, flags, net ties, mounting holes, test pads, jumpers, fiducials or logos) carries two hidden fields, filled in and named exactly like this:<br>• `MANUFACTURER_PART_NUMBER`: the full orderable MPN (`0402WGF1002TCE`, `TPS16630PWPR`);<br>• `LCSC`: the LCSC/JLC part number, `Cxxxxx`.<br>No `MPN`, `LCSC Part` or other variants. DNP parts carry them too. If a number is not chosen yet, say so in the report; never invent one. |
 | Passives | `R_Small_US` / `C_Small`, 0402 by default. Reference, Value, then Tolerance (R) or Voltage (C) stacked at +2.032 mm beside the part. DNP flag for options. |

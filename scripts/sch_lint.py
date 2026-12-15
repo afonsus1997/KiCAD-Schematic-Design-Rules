@@ -173,7 +173,7 @@ def lib_pins(libsym):
                 elif c[0] == 'pin':
                     a = at(c)
                     num = kid(c, 'number')
-                    out.append((unit, a[0], a[1], num[1] if num else '?'))
+                    out.append((unit, a[0], a[1], num[1] if num else '?', a[2] if len(a) > 2 else 0))
     walk(libsym, 0)
     return out
 
@@ -347,6 +347,7 @@ def lint(fn):
     # ---- symbols
     refs = Counter()
     pin_at = defaultdict(list)          # (x, y) -> [(ref, pin)]
+    pin_dir = []                        # (ref, pin, end, outward vector)
     for x in kids(t, 'symbol'):
         lib = kid(x, 'lib_id')[1]
         a = at(x)
@@ -357,9 +358,13 @@ def lint(fn):
         ref = props.get('Reference', [0, 0, '?'])[2]
         un = kid(x, 'unit')
         un = int(un[1]) if un else 1
-        for u, px, py, num in libpins.get(lib, []):
+        for u, px, py, num, pang in libpins.get(lib, []):
             if u in (0, un):
-                pin_at[place_pt(px, py, a[0], a[1], rot, mir)].append((ref, num))
+                e = place_pt(px, py, a[0], a[1], rot, mir)
+                pin_at[e].append((ref, num))
+                if not ref.startswith('#'):
+                    q = place_pt(px + math.cos(math.radians(pang)), py + math.sin(math.radians(pang)), a[0], a[1], rot, mir)
+                    pin_dir.append((ref, num, e, (e[0] - q[0], e[1] - q[1])))
         val = props.get('Value', [0, 0, ''])[2]
         if not (on_grid(a[0]) and on_grid(a[1])):
             R.add('ERROR', 'grid', '%s off the 1.27 grid' % ref, a[:2])
@@ -434,6 +439,33 @@ def lint(fn):
         what = 'power symbol' if any(r.startswith('#PWR') for r in owners) else 'pin-to-pin'
         R.add('WARN', 'pin-stub', '%s directly on a pin: %s (add a 1.27 mm wire)' % (
             what, ' + '.join('%s.%s' % (r, n) if not r.startswith('#') else r for r, n in ps)), pt)
+    # ---- house rule: a pin leaves along its own axis, never side-on to a wire
+    W = []
+    for w in kids(t, 'wire'):
+        pts = [(round(float(q[1]), 2), round(float(q[2]), 2)) for q in kids(kid(w, 'pts'), 'xy')]
+        W += list(zip(pts, pts[1:]))
+    PASSIVE = re.compile(r'^(R|C|L|D|FB|F|RN|CN)\d')
+    for ref, num, e, d in pin_dir:
+        if re.match(r'^(TP|H|MH|NT|FID|LOGO)\d', ref):
+            continue                       # test points are dots on a wire by design
+        passive = bool(PASSIVE.match(ref))
+        touch = ok = mid = False
+        for p, q in W:
+            for s0, o in ((p, q), (q, p)):
+                if s0 == e:
+                    touch = True
+                    v = (o[0] - e[0], o[1] - e[1])
+                    if abs(v[0] * d[1] - v[1] * d[0]) < 1e-3 and v[0] * d[0] + v[1] * d[1] > 0:
+                        ok = True
+            if p != e and q != e and min(p[0], q[0]) - 1e-3 <= e[0] <= max(p[0], q[0]) + 1e-3 \
+                    and min(p[1], q[1]) - 1e-3 <= e[1] <= max(p[1], q[1]) + 1e-3 \
+                    and abs((q[0] - p[0]) * (e[1] - p[1]) - (q[1] - p[1]) * (e[0] - p[0])) < 1e-3:
+                touch = mid = True
+        if mid and not ok:
+            R.add('WARN', 'pin-axis', '%s.%s sits in the middle of a wire (T on the pin): give it its own stub along the pin axis' % (ref, num), e)
+        elif passive and touch and not ok:
+            R.add('WARN', 'pin-axis', '%s.%s joins a wire side-on: a passive leaves along its axis on >= 1.27 mm of wire' % (ref, num), e)
+
     for k in ('label', 'hierarchical_label', 'global_label'):
         for l in kids(t, k):
             a = at(l)
