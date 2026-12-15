@@ -399,6 +399,10 @@ def lint(fn):
             R.add('WARN', 'fields', '%s has no footprint' % ref, a[:2])
         if re.search(r'x{2,}|\?', val, re.I) and inbom:
             R.add('WARN', 'fields', '%s value "%s" is a placeholder (use TBD or a real value)' % (ref, val), a[:2])
+        if re.match(r'U\d', ref) and (rot != 0 or mir):
+            R.add('INFO', 'ic-orientation', '%s is rotated/mirrored: keep ICs upright and unmirrored' % ref, a[:2])
+        if inbom and not ref.startswith(NO_BOM_FIELDS) and not props.get('Description', [0, 0, ''])[2].strip():
+            R.add('INFO', 'fields', '%s has no Description' % ref, a[:2])
         if inbom and not ref.startswith(NO_BOM_FIELDS):
             for f in ('MANUFACTURER_PART_NUMBER', 'LCSC'):
                 if not props.get(f, [0, 0, ''])[2].strip():
@@ -440,17 +444,17 @@ def lint(fn):
         R.add('WARN', 'pin-stub', '%s directly on a pin: %s (add a 1.27 mm wire)' % (
             what, ' + '.join('%s.%s' % (r, n) if not r.startswith('#') else r for r, n in ps)), pt)
     # ---- house rule: a pin leaves along its own axis, never side-on to a wire
-    W = []
+    WS = []
     for w in kids(t, 'wire'):
         pts = [(round(float(q[1]), 2), round(float(q[2]), 2)) for q in kids(kid(w, 'pts'), 'xy')]
-        W += list(zip(pts, pts[1:]))
+        WS += list(zip(pts, pts[1:]))
     PASSIVE = re.compile(r'^(R|C|L|D|FB|F|RN|CN)\d')
     for ref, num, e, d in pin_dir:
         if re.match(r'^(TP|H|MH|NT|FID|LOGO)\d', ref):
             continue                       # test points are dots on a wire by design
         passive = bool(PASSIVE.match(ref))
         touch = ok = mid = False
-        for p, q in W:
+        for p, q in WS:
             for s0, o in ((p, q), (q, p)):
                 if s0 == e:
                     touch = True
@@ -465,6 +469,38 @@ def lint(fn):
             R.add('WARN', 'pin-axis', '%s.%s sits in the middle of a wire (T on the pin): give it its own stub along the pin axis' % (ref, num), e)
         elif passive and touch and not ok:
             R.add('WARN', 'pin-axis', '%s.%s joins a wire side-on: a passive leaves along its axis on >= 1.27 mm of wire' % (ref, num), e)
+
+
+    # ---- crossings and 4-way junctions: avoid unless they genuinely read better
+    jset = {(round(at(j)[0], 2), round(at(j)[1], 2)) for j in kids(t, 'junction')}
+    Hs = [(p, q) for p, q in WS if p[1] == q[1] and p[0] != q[0]]
+    Vs = [(p, q) for p, q in WS if p[0] == q[0] and p[1] != q[1]]
+    ncross = 0
+    for p, q in Hs:
+        for r, u in Vs:
+            x, y = r[0], p[1]
+            if min(p[0], q[0]) < x < max(p[0], q[0]) and min(r[1], u[1]) < y < max(r[1], u[1]) and (x, y) not in jset:
+                ncross += 1
+                R.add('INFO', 'crossing', 'wires cross here: avoid with labels or rerouting unless the crossing reads better', (x, y))
+    ends = defaultdict(int)
+    for p, q in WS:
+        ends[p] += 1
+        ends[q] += 1
+    for pt in jset:
+        deg = ends[pt] + 2 * sum(1 for p, q in WS if pt not in (p, q) and min(p[0], q[0]) <= pt[0] <= max(p[0], q[0])
+                                 and min(p[1], q[1]) <= pt[1] <= max(p[1], q[1]) and (p[0] == q[0] == pt[0] or p[1] == q[1] == pt[1]))
+        deg += len(pin_at.get(pt, []))
+        if deg >= 4:
+            R.add('INFO', 'junction-4way', '4-way junction: split into two T-junctions one grid step apart unless that reads worse', pt)
+
+    # ---- page balance: block of section boxes centred left-right, top/left anchored
+    big = [b for b, ty in rects if (b[2] - b[0]) * (b[3] - b[1]) > 200]
+    if len(big) >= 2 and W > H:
+        x1, y1, x2, y2 = min(b[0] for b in big), min(b[1] for b in big), max(b[2] for b in big), max(b[3] for b in big)
+        if abs((x1 + x2) / 2 - W / 2) > 15:
+            R.add('INFO', 'layout', 'block of boxes is off-centre left-right (margins %.0f / %.0f mm): rebalance' % (x1, W - x2), (x1, y1))
+        if y1 > 35:
+            R.add('INFO', 'layout', 'first row starts %.0f mm from the top: anchor it about 18-20 mm down' % y1, (x1, y1))
 
     for k in ('label', 'hierarchical_label', 'global_label'):
         for l in kids(t, k):

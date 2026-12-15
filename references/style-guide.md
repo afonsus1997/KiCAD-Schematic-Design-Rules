@@ -78,7 +78,13 @@ Every circuit on a child sheet lives in a **section box**.
 - **Tiling:**
   - Boxes tile the page in a grid of rows and columns.
   - **The gap between neighbouring boxes is 3.81 mm.** Boxes in one row share top and bottom edges.
-  - Fill about 70–85 % of the page. Don't leave one small block floating in the middle of an empty A4.
+- **Distribute the blocks on the page with care.** The page should look composed, not dumped. Measured on 44 sheets:
+  - **Balanced left to right:** the block of boxes is centred between the left and right frame edges (median centre 148.6 mm on the 297 mm A4 width). Left and right margins are about equal.
+  - **Anchored top-left:** the first row starts about 18–20 mm from the top and left edges. The title block stays clear; the bottom margin is larger (median about 49 mm).
+  - **Rows and columns:** boxes in a row share top and bottom edges, and boxes in a column share left and right edges. Size boxes to their content plus a comfortable border, then stretch neighbours so the edges line up. No ragged staircases.
+  - **Reading order:** place blocks in signal or power order: inputs and sources top-left, outputs bottom-right, support circuits (decoupling, ERC flags, notes) at the end.
+  - **Even density:** spread the blocks so no corner is crammed while another is empty. Use the free space as margin around boxes, not as one big hole. Typical coverage is 20–50 % of the usable page. A lightly filled sheet is fine if the blocks are balanced; don't stretch circuits to fill it.
+  - **One idea per sheet:** if a sheet overflows, split it into another sheet instead of shrinking the gaps.
 - **Sheet Ports box:** on every child sheet with hierarchical labels.
   - It is a **solid** rectangle titled `Sheet Ports`, in the top-left (or bottom-left) corner.
   - It holds every hierarchical label. Each one sits on a short wire stub with the **matching local label** on the other end. Buses come first in the left column, single nets in the next column(s).
@@ -108,6 +114,7 @@ Every circuit on a child sheet lives in a **section box**.
   - Optionally add a small text `at pin 16` next to the cap that belongs to a specific pin.
   - A few caps beside a small IC may instead each have their own supply and ground symbols, in a row next to the IC.
 - **ICs:**
+  - **Upright and unmirrored** (262 of 265 ICs), so pin names read normally. Rotate or mirror only passives, diodes and transistors.
   - Value = full MPN, Reference above the body.
   - The IC power unit is drawn on its own: same-name supply pins are tied by one vertical wire to one supply symbol, and grounds the same way below.
   - **Every unused pin gets a no-connect X.**
@@ -127,6 +134,9 @@ Every circuit on a child sheet lives in a **section box**.
 | Item | Rule |
 |---|---|
 | Inside a section | Wires, 90° bends only, **junction dot on every T**. |
+| **Avoid wire crossings** | 95 of 129 sheets have none. When two nets would cross, route around or use a pair of local labels. Cross only where the alternative is worse (e.g. a single crossing that keeps a differential pair or a feedback loop visually intact). A crossing never carries a junction dot. |
+| **Avoid 4-way junctions** | 1489 T-junctions vs 93 four-way (6 %). A 4-way dot can be misread as a crossing. Split it into two T-junctions one grid step apart, unless that makes the drawing harder to follow (dense connector ties, bus breakouts). |
+| **Labels in columns** | 80 % of labels share their x with at least two others. Extend the stubs so a section's labels line up in one column (typical stubs 15–19 mm, 19.05 most common) at the section's edge, left- or right-justified as one group. |
 | **Pins leave along their axis** | A pin never connects directly to a wire running across it. **Passives** (R, C, L, D, ferrites, fuses): the wire at each pin continues in the pin's own direction for at least one grid unit (1.27 mm). A vertical cap on a horizontal rail hangs 1.27 mm below it on a vertical stub, with the junction on the rail, never with its pin end on the rail. **Any part:** a pin end never lands in the middle of a wire (a T on the pin). An IC pin may turn a corner right at its end, because the pin line is already the stub. Test points are dots on a wire by design. Measured: violations in only 4 of 129 recent sheets. |
 | **Never pin to pin** | A net never lands directly on a pin. Between a power/ground symbol and a pin, between two part pins, and between a test point and a pin there is always **at least one grid unit (1.27 mm) of wire**. 1.27 mm is the usual stub (396 of the measured power→passive connections; 2.54 mm in 62, direct only in 35). |
 | Between sections, same sheet | **Local labels** on short wire stubs: 2.54–10 mm from the pin, label at the free end. Avoid putting a label directly on a pin. |
@@ -181,7 +191,7 @@ Every circuit on a child sheet lives in a **section box**.
   - `LCSC`: the LCSC/JLCPCB part number, `Cxxxxx` (`C25744`). The board is assembled from it.
   - The names are exactly these. Never `MPN`, `LCSC Part`, `Manufacturer_part_no` or other variants: BOM export depends on them.
   - Never invent a number. If the part is not chosen yet, use the best real candidate and say so, or leave the field empty and report it as an open item.
-- **Other hidden fields on every BOM part:** `Footprint`, `Datasheet`, `Description`. Caps may also carry `Dielectric` (`X7R`).
+- **Other hidden fields on every BOM part:** `Footprint` and a **filled `Description`** (90 % of parts), plus `Datasheet` where useful (only 13 % have one: optional). Caps may also carry `Dielectric` (`X7R`).
 - **Value formats:**
   - R: `10k`, `4.7k`, `49.9k`, `1M`, `0`, `22`, `8m`.
   - C: `100nF`, `4.7uF`, `22pF` (always with the unit and the `F`).
@@ -207,9 +217,20 @@ Every circuit on a child sheet lives in a **section box**.
 - **Images:** datasheet snippets are allowed if they are small, inside a section and inside the page. No dark-theme screenshots or plots.
 - **Tone:** short, direct and technical.
 
+## 7b. Design conventions (circuit habits seen across his boards)
+
+These are engineering habits, not drawing rules. Follow them by default and say so when deviating.
+
+- **Series resistors (22 Ω) on fast MCU/FPGA IO lines** that leave the chip or cross the board: the third most used resistor value (47 uses, almost all on uC/FPGA IO sheets).
+- **Options are drawn, not deleted:** solder jumpers (`JP`, 38 used) for straps and configuration, 0 Ω links marked DNP (28) for build variants. The unused alternative stays on the schematic with `dnp yes`.
+- **Test points on every rail and on key control/status nets:** VIN/VOUT of each regulator, enables, power-good, reset, clocks (162 TPs, about 1.3 per sheet).
+- **Review checkpoint, ESD at connectors:** he uses TPD1E10B06, BAT54S and SMAJ/SMBJ parts, but not on every connector (5 of 51 connector sheets). In a review, flag every external connector without protection and ask whether that is intended.
+
 ## 8. What "bad" looks like (the defects seen in the corpus, don't repeat them)
 
 - Copy-pasted section titles not renamed.
+- Blocks dumped in one corner, ragged box edges, or an unbalanced page.
+- Wires crossing where labels would read better; 4-way junction dots.
 - Objects off the page or outside every box.
 - Field text over a symbol body. Mirrored op-amps with clashing pin text.
 - Power symbols rotated for no readability reason (e.g. grounds pointing up). Long ground wires instead of a local ground symbol.

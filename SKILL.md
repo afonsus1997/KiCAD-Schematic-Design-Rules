@@ -80,6 +80,8 @@ Scripts live in `scripts/` (this skill's folder):
      - It sits in the page's box grid with a 3.81 mm gap to its neighbours.
      - Give it a unique Title-Case title, using `section()`.
      - If the box has to grow, grow it and move the neighbouring boxes rather than squeezing parts in.
+     - **Look at the whole page afterwards:** is the block of boxes centred left-right, are row and column edges aligned, is the density even? Rebalance (move boxes, not parts) if a corner is crammed or the page leans to one side.
+   - **Wiring plan:** avoid crossings and 4-way junctions (use labels or offset T-junctions); keep crossings only where they genuinely read better. Line up a section's labels in one column.
    - **Signal flow** left to right. Supplies point up above their part, grounds point down below, unless another orientation reads better.
    - **Clearances:**
      - A vertical passive needs about 8 mm to its right for Reference/Value/Tolerance.
@@ -143,11 +145,13 @@ For deeper electrical analysis, other skills can help if they are installed, e.g
 | Area | Rule |
 |---|---|
 | Paper and text | A4. All text 1.27 mm; section titles 1.905 mm **bold**. Everything on the 1.27 grid. |
-| Sections | Dashed boxes, title at (+2.794, +4.064) inside, 3.81 mm gaps, unique titles, nothing outside a box. A solid **Sheet Ports** box holds all hierarchical labels, each with a matching local label. |
+| Sections | Dashed boxes, title at (+2.794, +4.064) inside, 3.81 mm gaps, unique titles, nothing outside a box. A solid **Sheet Ports** box holds all hierarchical labels, each with a matching local label. **Distribute the boxes with care:** block centred left-right on the page, first row 18–20 mm from top/left, shared edges per row/column, even density, blocks in reading order. |
 | Root sheet | Left-to-right block diagram of sheet symbols, wired pin to pin, plus mounting holes. Files in `sch/snake_case.kicad_sch`. Repeated circuits are one file used N times. |
 | Power symbols | Supplies point up, grounds point down by default; rotate them when that reads better. A local ground symbol per part. Rails `VCC3V3`, `AVCC_5V`, `_RAW`; distinct grounds joined only by NetTie with a note. An `ERC power flags` corner. |
-| Wiring and labels | **Pins leave along their axis**: a passive's pin never sits on a wire running across it (a vertical cap meets a horizontal rail through ≥ 1.27 mm of vertical wire), and no pin lands mid-wire as a T. **Never pin to pin**: at least 1.27 mm of wire between any pin and a power symbol, label, test point or other pin. Wires inside a section, junction on every T, 90° bends. Local labels between sections. No global labels. Struct buses `NAME{ALIAS}` with 45° entries. No-connect on every unused pin. |
+| Wiring and labels | **Avoid crossings and 4-way junctions** (allowed only where they read better). **Labels in columns** at the section edge. **Pins leave along their axis**: a passive's pin never sits on a wire running across it (a vertical cap meets a horizontal rail through ≥ 1.27 mm of vertical wire), and no pin lands mid-wire as a T. **Never pin to pin**: at least 1.27 mm of wire between any pin and a power symbol, label, test point or other pin. Wires inside a section, junction on every T, 90° bends. Local labels between sections. No global labels. Struct buses `NAME{ALIAS}` with 45° entries. No-connect on every unused pin. |
 | Nets | UPPER_SNAKE, `~{ACTIVE_LOW}`, `_P/_N`. |
 | **BOM fields (mandatory)** | Every part that goes in the BOM (in_bom; not power symbols, flags, net ties, mounting holes, test pads, jumpers, fiducials or logos) carries two hidden fields, filled in and named exactly like this:<br>• `MANUFACTURER_PART_NUMBER`: the full orderable MPN (`0402WGF1002TCE`, `TPS16630PWPR`);<br>• `LCSC`: the LCSC/JLC part number, `Cxxxxx`.<br>No `MPN`, `LCSC Part` or other variants. DNP parts carry them too. If a number is not chosen yet, say so in the report; never invent one. |
+| ICs | Upright, never mirrored. Value = MPN. Unused pins get no-connect. Every BOM part has a filled Description. |
 | Passives | `R_Small_US` / `C_Small`, 0402 by default. Reference, Value, then Tolerance (R) or Voltage (C) stacked at +2.032 mm beside the part. DNP flag for options. |
 | Notes | `<PART> Notes:` + `- ` bullets with datasheet refs, equations with the chosen result, placement rules. Inside the section, 1.27 mm, no border. |
+| Design habits | 22 Ω series R on fast MCU/FPGA IO; options kept as JP / DNP 0 Ω; TPs on every rail and key control net. In reviews, flag connectors without ESD protection. |

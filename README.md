@@ -226,7 +226,7 @@ Then run `verify.sh` and `render.py`, and look at the result.
 |---|---|
 | ERROR | Item off the 1.27 grid. Item outside the page. Duplicate section title on one sheet. |
 | WARN | Missing or misnamed `MANUFACTURER_PART_NUMBER` / `LCSC` on a BOM part. Passive pin joining a wire side-on, or any pin landing mid-wire. Power symbol, test point or part directly on a pin (no wire). Non-house text size. Section title not bold or outside a box. Missing Sheet Ports box. Global labels. Upside-down power symbol. Diagonal wire. Placeholder value. Missing footprint. Text overlapping text or a symbol body. Parts outside every section box. Sheet with many parts and no boxes. |
-| INFO | Label sitting directly on a pin. Hidden Tolerance/Voltage. Sideways power symbols. Non-UPPER_SNAKE labels. Title inset differs. Circuitry on the root sheet. |
+| INFO | Wire crossings and 4-way junctions (avoid unless they read better). Unbalanced page (box block off-centre, first row too low). Rotated or mirrored IC. Missing Description. Label sitting directly on a pin. Hidden Tolerance/Voltage. Sideways power symbols. Non-UPPER_SNAKE labels. Title inset differs. Circuitry on the root sheet. |
 
 Text sizes are estimated from KiCad's stroke-font metrics, so confirm overlap findings on the render. Electrical problems (dangling wires, unconnected pins, merged nets) are ERC's job; `verify.sh` runs both.
 
