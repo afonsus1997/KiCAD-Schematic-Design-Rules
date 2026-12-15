@@ -173,10 +173,14 @@ Every circuit on a child sheet lives in a **section box**.
     - Variants seen in his sheets: (+2.54, ±1.27) and (+3.81, −1.27/+0.76).
   - Horizontal passive: Reference and Value centred above the body. The third field goes below or above the value.
   - Field text never overlaps a body, a pin, a wire or another field.
-- **Hidden fields on every BOM part:**
-  - `Footprint`, `Datasheet`, `Description`, `MANUFACTURER_PART_NUMBER`, `LCSC` (JLC/LCSC number, `Cxxxxx`).
-  - Caps may also carry `Dielectric` (`X7R`).
-  - Field names are exactly these (upper-case MPN field). Don't invent `MPN`, `LCSC Part` or `Manufacturer_part_no`.
+- **Mandatory BOM fields: `MANUFACTURER_PART_NUMBER` and `LCSC`.**
+  - Every part that goes in the BOM carries both, hidden and **filled in**. That includes passives, ICs, connectors and DNP parts.
+  - Not needed on non-BOM items: power symbols, PWR_FLAGs, net ties, mounting holes, test pads, solder jumpers, fiducials and logos.
+  - `MANUFACTURER_PART_NUMBER`: the full orderable manufacturer part number (`0402WGF1002TCE`, `CL05B104KO5NNNC`, `TPS16630PWPR`).
+  - `LCSC`: the LCSC/JLCPCB part number, `Cxxxxx` (`C25744`). The board is assembled from it.
+  - The names are exactly these. Never `MPN`, `LCSC Part`, `Manufacturer_part_no` or other variants: BOM export depends on them.
+  - Never invent a number. If the part is not chosen yet, use the best real candidate and say so, or leave the field empty and report it as an open item.
+- **Other hidden fields on every BOM part:** `Footprint`, `Datasheet`, `Description`. Caps may also carry `Dielectric` (`X7R`).
 - **Value formats:**
   - R: `10k`, `4.7k`, `49.9k`, `1M`, `0`, `22`, `8m`.
   - C: `100nF`, `4.7uF`, `22pF` (always with the unit and the `F`).

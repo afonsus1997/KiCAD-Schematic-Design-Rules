@@ -394,13 +394,13 @@ def lint(fn):
             R.add('WARN', 'fields', '%s has no footprint' % ref, a[:2])
         if re.search(r'x{2,}|\?', val, re.I) and inbom:
             R.add('WARN', 'fields', '%s value "%s" is a placeholder (use TBD or a real value)' % (ref, val), a[:2])
-        if inbom and not dnp and not ref.startswith(NO_BOM_FIELDS):
+        if inbom and not ref.startswith(NO_BOM_FIELDS):
             for f in ('MANUFACTURER_PART_NUMBER', 'LCSC'):
                 if not props.get(f, [0, 0, ''])[2].strip():
-                    R.add('INFO', 'bom', '%s missing %s' % (ref, f), a[:2])
+                    R.add('WARN', 'bom', '%s missing %s (mandatory on every BOM part)' % (ref, f), a[:2])
         for bad in ('MPN', 'LCSC Part', 'Manufacturer_part_no', 'MANUFACTURER-PART-NUMBER'):
             if bad in props:
-                R.add('INFO', 'fields', '%s uses field "%s": house names are MANUFACTURER_PART_NUMBER / LCSC' % (ref, bad), a[:2])
+                R.add('WARN', 'fields', '%s uses field "%s": the mandatory fields are named exactly MANUFACTURER_PART_NUMBER and LCSC' % (ref, bad), a[:2])
         if pre == 'R' and 'R_Small' in lib or pre == 'R' and lib.endswith(('R_US', ':R')):
             p = props.get('Tolerance')
             if not p or hidden(p):

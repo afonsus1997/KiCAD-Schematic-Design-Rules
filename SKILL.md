@@ -89,7 +89,10 @@ Scripts live in `scripts/` (this skill's folder):
      - Leave at least 2.54 mm between any two texts.
    - **Decoupling** goes in a horizontal row at 10.16–12.7 mm pitch between a rail wire and a ground wire, or as caps each with their own supply/ground symbol in a row next to the IC.
    - **Between sections**, use local labels on short stubs; hierarchical labels go only in the Sheet Ports box.
-   - **Fields on every part:** MPN + LCSC on each BOM part, Tolerance on resistors and Voltage on caps visible, real values or `TBD`.
+   - **Fields on every part:**
+     - `MANUFACTURER_PART_NUMBER` and `LCSC` are **mandatory** on every BOM part (see the core rules).
+     - Tolerance on resistors and Voltage on caps visible.
+     - Real values or `TBD`.
 4. **Write one edit script** per sheet that uses `kicad_sch.py`. Keep it in the scratchpad, never in the project.
 5. **Verify** (see Always). The edit is done only when all of these hold:
    - ERC delta: nothing new;
@@ -145,5 +148,6 @@ For deeper electrical analysis, other skills can help if they are installed, e.g
 | Power symbols | Supplies point up, grounds point down by default; rotate them when that reads better. A local ground symbol per part. Rails `VCC3V3`, `AVCC_5V`, `_RAW`; distinct grounds joined only by NetTie with a note. An `ERC power flags` corner. |
 | Wiring and labels | **Never pin to pin**: at least 1.27 mm of wire between any pin and a power symbol, label, test point or other pin. Wires inside a section, junction on every T, 90° bends. Local labels between sections. No global labels. Struct buses `NAME{ALIAS}` with 45° entries. No-connect on every unused pin. |
 | Nets | UPPER_SNAKE, `~{ACTIVE_LOW}`, `_P/_N`. |
-| Passives | `R_Small_US` / `C_Small`, 0402 by default. Reference, Value, then Tolerance (R) or Voltage (C) stacked at +2.032 mm beside the part. Hidden `MANUFACTURER_PART_NUMBER` and `LCSC` filled in. DNP flag for options. |
+| **BOM fields (mandatory)** | Every part that goes in the BOM (in_bom; not power symbols, flags, net ties, mounting holes, test pads, jumpers, fiducials or logos) carries two hidden fields, filled in and named exactly like this:<br>• `MANUFACTURER_PART_NUMBER`: the full orderable MPN (`0402WGF1002TCE`, `TPS16630PWPR`);<br>• `LCSC`: the LCSC/JLC part number, `Cxxxxx`.<br>No `MPN`, `LCSC Part` or other variants. DNP parts carry them too. If a number is not chosen yet, say so in the report; never invent one. |
+| Passives | `R_Small_US` / `C_Small`, 0402 by default. Reference, Value, then Tolerance (R) or Voltage (C) stacked at +2.032 mm beside the part. DNP flag for options. |
 | Notes | `<PART> Notes:` + `- ` bullets with datasheet refs, equations with the chosen result, placement rules. Inside the section, 1.27 mm, no border. |

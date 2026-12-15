@@ -37,6 +37,7 @@ Some of the measured numbers:
 | Symbols / labels on the 1.27 mm grid | 99.7 % / 99.3 % | |
 | Passive symbols | `R_Small_US`, `C_Small` | about 65 % of R/C |
 | Visible third field | Voltage (C), Tolerance (R) | 1172 / 918 parts |
+| Mandatory hidden fields | `MANUFACTURER_PART_NUMBER`, `LCSC` on every BOM part | |
 | Label style | UPPER_SNAKE, `~{ACTIVE_LOW}`, `NAME{ALIAS}` buses | about 95 % |
 | Wire between a power symbol and a passive pin | 1.27 mm (one grid unit), never direct | 396 vs 35 direct |
 
@@ -220,8 +221,8 @@ Then run `verify.sh` and `render.py`, and look at the result.
 | Severity | Checks |
 |---|---|
 | ERROR | Item off the 1.27 grid. Item outside the page. Duplicate section title on one sheet. |
-| WARN | Power symbol, test point or part directly on a pin (no wire). Non-house text size. Section title not bold or outside a box. Missing Sheet Ports box. Global labels. Upside-down power symbol. Diagonal wire. Placeholder value. Missing footprint. Text overlapping text or a symbol body. Parts outside every section box. Sheet with many parts and no boxes. |
-| INFO | Label sitting directly on a pin. Missing MPN/LCSC. Hidden Tolerance/Voltage. Non-house field names. Sideways power symbols. Non-UPPER_SNAKE labels. Title inset differs. Circuitry on the root sheet. |
+| WARN | Missing or misnamed `MANUFACTURER_PART_NUMBER` / `LCSC` on a BOM part. Power symbol, test point or part directly on a pin (no wire). Non-house text size. Section title not bold or outside a box. Missing Sheet Ports box. Global labels. Upside-down power symbol. Diagonal wire. Placeholder value. Missing footprint. Text overlapping text or a symbol body. Parts outside every section box. Sheet with many parts and no boxes. |
+| INFO | Label sitting directly on a pin. Hidden Tolerance/Voltage. Sideways power symbols. Non-UPPER_SNAKE labels. Title inset differs. Circuitry on the root sheet. |
 
 Text sizes are estimated from KiCad's stroke-font metrics, so confirm overlap findings on the render. Electrical problems (dangling wires, unconnected pins, merged nets) are ERC's job; `verify.sh` runs both.
 

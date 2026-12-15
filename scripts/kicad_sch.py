@@ -38,6 +38,7 @@ KICAD_SYM_DIRS = [os.environ[k] for k in sorted(os.environ) if re.match(r'KICAD\
      '/Applications/KiCad/KiCad.app/Contents/SharedSupport/symbols', r'C:\Program Files\KiCad\share\kicad\symbols']
 # your own symbol libraries (searched before the stock ones): KICAD_EXTRA_SYMBOL_DIRS=dir1:dir2
 EXTRA_SYM_DIRS = [d for d in os.environ.get('KICAD_EXTRA_SYMBOL_DIRS', '').split(os.pathsep) if d]
+BOM_FIELDS = ('MANUFACTURER_PART_NUMBER', 'LCSC')   # mandatory on every BOM part, exact names
 STUB = 1.27   # house rule: never land a power symbol / net directly on a pin - 1 grid unit of wire
 GRID = 1.27
 
@@ -238,6 +239,15 @@ class Sheet:
             px, py, just, ang, hide = fields.get(name, (x, y, None, 0, True))
             return prop(name, val, px, py, hide, just, ang)
         t += pp('Reference', pairs[0][1]) + pp('Value', value) + pp('Footprint', fp) + pp('Datasheet', ds) + pp('Description', desc)
+        extra = list(extra)
+        if bom and not ref.startswith('#'):
+            # mandatory BOM fields: always present (hidden), warn when left empty
+            have = dict(extra)
+            for f in BOM_FIELDS:
+                if f not in have:
+                    extra.append((f, ''))
+                if not str(have.get(f, '')).strip():
+                    print('kicad_sch: WARNING %s has no %s (mandatory on every BOM part)' % (ref, f), file=sys.stderr)
         for n, v in extra:
             t += pp(n, v)
         for p in pins:
