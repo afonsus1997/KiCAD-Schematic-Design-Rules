@@ -3,10 +3,11 @@
 render.py - render KiCad schematic sheets to PNG so Claude (or you) can LOOK at them.
 
     render.py <project.kicad_sch|.kicad_pro|folder> [-o OUTDIR] [--sheet NAME] [--width 3000]
-              [--crop x1,y1,x2,y2] [--grid]
+              [--crop x1,y1,x2,y2] [--grid] [--no-frame]
 
 - Exports every sheet of the hierarchy (one PNG per sheet instance) with kicad-cli,
-  drawing sheet excluded, on white.
+  with the drawing frame and title block (so crossings of the frame show), on white.
+  --no-frame hides them.
 - --sheet: keep only PNGs whose name contains NAME (e.g. "Power", "Module 0").
 - --crop: also write <name>_crop.png for a region given in mm (page coordinates, as in
   the .kicad_sch file) - use it to inspect one section at full resolution.
@@ -51,13 +52,15 @@ def main():
     ap.add_argument('--width', type=int, default=3000)
     ap.add_argument('--crop', default=None)
     ap.add_argument('--grid', action='store_true')
+    ap.add_argument('--no-frame', action='store_true', help='hide the drawing frame and title block')
     a = ap.parse_args()
     sch = root_of(a.target)
     out = a.out or tempfile.mkdtemp(prefix='sch-render-')
     os.makedirs(out, exist_ok=True)
     for f in glob.glob(os.path.join(out, '*.svg')):
         os.remove(f)
-    r = subprocess.run(['kicad-cli', 'sch', 'export', 'svg', '--exclude-drawing-sheet', '-o', out, sch],
+    cmd = ['kicad-cli', 'sch', 'export', 'svg'] + (['--exclude-drawing-sheet'] if a.no_frame else []) + ['-o', out, sch]
+    r = subprocess.run(cmd,
                        capture_output=True, text=True)
     if r.returncode:
         sys.exit(r.stderr or r.stdout)

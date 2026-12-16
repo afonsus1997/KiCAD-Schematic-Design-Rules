@@ -252,14 +252,14 @@ class Sheet:
             return prop(name, val, px, py, hide, just, ang)
         t += pp('Reference', pairs[0][1]) + pp('Value', value) + pp('Footprint', fp) + pp('Datasheet', ds) + pp('Description', desc)
         extra = list(extra)
-        if bom and not ref.startswith('#'):
+        if bom and not pairs[0][1].startswith('#'):
             # mandatory BOM fields: always present (hidden), warn when left empty
             have = dict(extra)
             for f in BOM_FIELDS:
                 if f not in have:
                     extra.append((f, ''))
                 if not str(have.get(f, '')).strip():
-                    print('kicad_sch: WARNING %s has no %s (mandatory on every BOM part)' % (ref, f), file=sys.stderr)
+                    print('kicad_sch: WARNING %s has no %s (mandatory on every BOM part)' % (pairs[0][1], f), file=sys.stderr)
         for n, v in extra:
             t += pp(n, v)
         for p in pins:

@@ -111,7 +111,7 @@ Scripts live in `scripts/` (this skill's folder):
 
 ## VIEW: looking at a schematic
 
-- **Render:** `python3 scripts/render.py <project|root.kicad_sch> [-o DIR] [--sheet NAME] [--crop x1,y1,x2,y2] [--grid]`, then use Read on the PNGs.
+- **Render** (the drawing frame and title block are drawn, so anything crossing them shows; `--no-frame` hides them): `python3 scripts/render.py <project|root.kicad_sch> [-o DIR] [--sheet NAME] [--crop x1,y1,x2,y2] [--grid]`, then use Read on the PNGs.
 - **Full sheets:** use about 3000 px wide.
 - **Detail:** crop a region in mm (page coordinates, the same as in the file), so the 1.27 mm text is readable.
 - **Coordinates:** `--grid` overlays 10 mm lines, which lets you map what you see to coordinates in the file.

@@ -132,7 +132,7 @@ KiCAD-Schematic-Design-Rules/
 │   └── exemplars.md              the best hand-made sheets to copy, per circuit type
 ├── scripts/
 │   ├── kicad_sch.py              editing library (Sheet, section, resistor, capacitor, supply, gnd, label, ...)
-│   ├── render.py                 sheets -> PNG, with --crop (mm) and --grid overlay
+│   ├── render.py                 sheets -> PNG with the drawing frame, --crop (mm), --grid, --no-frame
 │   ├── verify.sh                 ERC (+ delta vs baseline) + netlist load + style lint
 │   ├── sch_lint.py               house-style linter
 │   └── style_stats.py            corpus statistics (re-derive the rules)

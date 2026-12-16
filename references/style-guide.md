@@ -91,8 +91,8 @@ Every circuit on a child sheet lives in a **section box**.
   - The circuit sections then use **only local labels**.
 - **Nothing outside boxes** except the Sheet Ports box itself, and nothing outside the page frame. That includes pasted images: they must fit inside the frame.
 - **Nothing crosses the sheet's own elements.** No wire, bus, label, text, box, image or part may cross or overlap:
-  - the drawing frame (10 mm in from the paper edge);
-  - the title block (bottom-right, 77 × 26.5 mm inside the frame);
+  - the drawing frame: its **inner** border, 12 mm in from the paper edge (10 mm margin + the 2 mm coordinate ribbon). On A4 landscape everything stays within x 12–285, y 12–198;
+  - the title block. The house INSTRIX title block (logo + fields) is wider than KiCad's default: on A4 landscape it covers **x 166–285, y 173.5–198**, so nothing below y 173.5 may reach past x 166. The checker reads the real size from the project's worksheet;
   - a hierarchical sheet symbol. Wires meet a sheet symbol only at its pins; route around it, never through it, and keep labels and notes off its body.
 - **Dotted sub-boxes** (`type dot`) are allowed inside a section, for an optional sub-circuit or a bracket around a DNP option.
 

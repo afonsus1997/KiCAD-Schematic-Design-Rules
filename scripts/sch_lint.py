@@ -21,7 +21,7 @@ from collections import Counter, defaultdict
 
 TOK = re.compile(r'\(|\)|"(?:[^"\\]|\\.)*"|[^\s()"]+')
 PAPER = {'A4': (297, 210), 'A3': (420, 297), 'A2': (594, 420), 'A5': (210, 148), 'A': (279.4, 215.9), 'B': (431.8, 279.4)}
-CHAR_W = 0.95   # KiCad stroke font advance ~0.95 x size (upper-case heavy text)
+CHAR_W = 0.88   # KiCad stroke font advance, measured ~0.87 x size on mixed text
 NO_BOM_FIELDS = ('#', 'TP', 'H', 'MH', 'NT', 'FLG', 'JP', 'LOGO', 'FID', 'G')
 LABEL_RE = re.compile(r'^[A-Z0-9_./+\-~{}\[\]]+$')
 
@@ -197,6 +197,57 @@ class Report:
         self.items.append({'sev': sev, 'rule': rule, 'msg': msg, 'at': where})
 
 
+_TB_CACHE = {}
+
+
+def title_block_extent(fn):
+    """(width, height) of the title block measured from the frame's bottom-right corner, read
+    from the project's worksheet (embedded in the root sheet, or the .kicad_wks file the
+    .kicad_pro names). Falls back to KiCad's default 77 x 26.5 mm."""
+    d = os.path.dirname(os.path.abspath(fn))
+    for _ in range(3):
+        pros = glob.glob(os.path.join(d, '*.kicad_pro'))
+        if pros:
+            break
+        d = os.path.dirname(d)
+    else:
+        return (77.0, 26.5)
+    if d in _TB_CACHE:
+        return _TB_CACHE[d]
+    wks = ''
+    try:
+        pro = json.load(open(pros[0]))
+        ref = pro.get('schematic', {}).get('page_layout_descr_file', '') or ''
+        if ref and not ref.startswith('kicad-embed://') and os.path.exists(os.path.join(d, ref)):
+            wks = open(os.path.join(d, ref)).read()
+        else:
+            root = pros[0][:-len('.kicad_pro')] + '.kicad_sch'
+            m = re.search(r'\(name "[^"]*\.kicad_wks"\)\s*\(type worksheet\)\s*\(data \|([^|]*)\|', open(root).read())
+            if m:
+                import base64
+                import subprocess
+                raw = base64.b64decode(re.sub(r'\s', '', m.group(1)))
+                r = subprocess.run(['zstd', '-dqc'], input=raw, capture_output=True)
+                wks = r.stdout.decode('utf-8', 'replace') if r.returncode == 0 else ''
+    except Exception:
+        wks = ''
+    ext = (77.0, 26.5)
+    if wks:
+        xs, ys = [], []
+        # drawn outline only (rect / line / bitmap): empty comment fields do not count
+        body = '\n'.join(m.group(0) for m in re.finditer(r'\n\t\((?:rect|line|bitmap|polygon)\b.*?\n\t\)', wks, re.S))
+        for m in re.finditer(r'\((?:start|end|pos) ([-\d.]+) ([-\d.]+)( (\w+))?\)', body):
+            if (m.group(4) or 'rbcorner') == 'rbcorner':
+                x, y = float(m.group(1)), float(m.group(2))
+                if x < 200 and y < 120:
+                    xs.append(x)
+                    ys.append(y)
+        if xs:
+            ext = (max(xs), max(ys))
+    _TB_CACHE[d] = ext
+    return ext
+
+
 def lint(fn):
     R = Report(fn)
     t = parse(open(fn, encoding='utf-8').read())
@@ -229,16 +280,16 @@ def lint(fn):
     is_child = bool(kids(t, 'hierarchical_label'))
     has_sheets = bool(kids(t, 'sheet'))
 
-    FR = 10.0                                   # drawing-frame margin (KiCad default worksheet)
-    TB = (W - FR - 77.0, H - FR - 26.5)         # title block: bottom-right 77 x 26.5 mm
+    FR = 12.0                                   # inner border of the drawing frame (10 mm margin + 2 mm ribbon)
+    tbw, tbh = title_block_extent(fn)
+    TB = (W - 10.0 - tbw, H - 10.0 - tbh)       # title block corner (default worksheet: 77 x 26.5 mm)
 
     def inpage(x, y, what):
         if not (0 <= x <= W and 0 <= y <= H):
             R.add('ERROR', 'page', '%s outside the page (%.2f, %.2f)' % (what, x, y), (x, y))
         elif not (FR <= x <= W - FR and FR <= y <= H - FR):
             R.add('ERROR', 'page', '%s outside the drawing frame (%.2f, %.2f)' % (what, x, y), (x, y))
-        elif x > TB[0] and y > TB[1]:
-            R.add('WARN', 'page', '%s inside the title block (%.2f, %.2f)' % (what, x, y), (x, y))
+
 
     # ---- rectangles / section titles
     for r in kids(t, 'rectangle'):
@@ -247,6 +298,7 @@ def lint(fn):
         ty = kid(st, 'type')[1] if st and kid(st, 'type') else 'default'
         box = (min(float(s[1]), float(e[1])), min(float(s[2]), float(e[2])), max(float(s[1]), float(e[1])), max(float(s[2]), float(e[2])))
         rects.append((box, ty))
+        inpage(box[0], box[1], 'rectangle corner')
         inpage(box[2], box[3], 'rectangle corner')
     # outlines drawn as graphic polylines (L-shaped boxes): group segments sharing end points
     segs = []
@@ -603,6 +655,23 @@ def lint(fn):
         if run < 0.7 * need:
             R.add('WARN', 'label-underline', 'label "%s" is not underlined by its wire (%.1f of ~%.0f mm): run the wire the full length of the text'
                   % (lb[1], run, need), (x, y))
+
+    # ---- nothing crosses the title block (boxes, texts, part bodies, wires)
+    tbb = (TB[0] + 0.05, TB[1] + 0.05, W - FR, H - FR)
+    for bb, ty in rects:
+        if overlap(bb, tbb):
+            R.add('WARN', 'page', 'box (%.1f, %.1f)-(%.1f, %.1f) runs into the title block (starts at x %.1f, y %.1f)'
+                  % (bb + (TB[0], TB[1])), (bb[0], bb[1]))
+    for bb, owner, what in texts:
+        if overlap(bb, (tbb[0] + 0.5, tbb[1] + 0.5, tbb[2], tbb[3])):
+            R.add('WARN', 'page', 'text "%s" runs into the title block' % what, (round(bb[0], 2), round(bb[1], 2)))
+    for bb, ref in bodies:
+        if overlap(bb, tbb):
+            R.add('WARN', 'page', '%s sits in the title block' % ref, (round(bb[0], 2), round(bb[1], 2)))
+    for p, q in WS:
+        lo = (min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1]))
+        if lo[0] < tbb[2] and lo[2] > tbb[0] and lo[1] < tbb[3] and lo[3] > tbb[1]:
+            R.add('WARN', 'page', 'wire runs into the title block', p)
 
     # ---- sections: parts outside boxes
     if not has_sheets and rects:
