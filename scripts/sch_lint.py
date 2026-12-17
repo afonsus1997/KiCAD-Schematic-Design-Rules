@@ -552,6 +552,44 @@ def lint(fn):
         if deg >= 4:
             R.add('INFO', 'junction-4way', '4-way junction: split into two T-junctions one grid step apart unless that reads worse', pt)
 
+    # ---- junction on every T, and only there. KiCad connects a wire end or pin that lands on a
+    # wire without a dot, but the reader cannot tell it from a crossing or a near miss.
+    # Branches at a point: each wire end 1, a wire running through 2, each part's pins 1, a sheet pin 1.
+    for w in kids(t, 'wire'):
+        q = [(round(float(v[1]), 2), round(float(v[2]), 2)) for v in kids(kid(w, 'pts'), 'xy')]
+        if len(q) == 2 and q[0] == q[1]:
+            R.add('INFO', 'wire-zero', 'zero-length wire: delete it', q[0])
+    spins = defaultdict(int)
+    for sh in kids(t, 'sheet'):
+        for sp in kids(sh, 'pin'):
+            a = at(sp)
+            spins[(round(a[0], 2), round(a[1], 2))] += 1
+    WSn = [(p, q) for p, q in WS if p != q]
+
+    def through(pt):
+        return sum(1 for p, q in WSn if pt not in (p, q)
+                   and ((p[0] == q[0] == pt[0] and min(p[1], q[1]) < pt[1] < max(p[1], q[1]))
+                        or (p[1] == q[1] == pt[1] and min(p[0], q[0]) < pt[0] < max(p[0], q[0]))))
+    ends = defaultdict(int)
+    for p, q in WSn:
+        ends[p] += 1
+        ends[q] += 1
+    pts = set(ends) | set(spins) | {(round(k[0], 2), round(k[1], 2)) for k in pin_at}
+    pin_r = defaultdict(set)
+    for k, ps in pin_at.items():
+        pin_r[(round(k[0], 2), round(k[1], 2))] |= {r for r, _ in ps}
+    for pt in sorted(pts | jset):
+        n_wire = ends[pt] + 2 * through(pt)
+        if not n_wire:
+            continue                          # pins with no wire: pin-stub / ERC cover those
+        deg = n_wire + len(pin_r.get(pt, ())) + spins.get(pt, 0)
+        if deg >= 3 and pt not in jset:
+            who = sorted(r for r in pin_r.get(pt, ()))
+            R.add('WARN', 'junction-missing', 'T without a junction dot%s: add one (or reroute) so it does not read as a crossing or a near miss' % (
+                (' (' + ', '.join(who) + ')') if who else ''), pt)
+        elif deg < 3 and pt in jset:
+            R.add('INFO', 'junction-stray', 'junction where nothing branches: delete it', pt)
+
     # ---- page balance: block of section boxes centred left-right, top/left anchored
     # the Sheet Ports box (solid) is anchored top-left by rule: balance the dashed section boxes
     big = [b for b, ty in rects if (b[2] - b[0]) * (b[3] - b[1]) > 200 and ty in ('dash', 'dot')]

@@ -48,7 +48,7 @@ Claude edits schematics as text through Python scripts that use `scripts/kicad_s
 - **Wires:** one item per straight segment.
   - To put a T on an existing wire, **split the wire** at the point (or end a new wire exactly on it) **and add a junction**.
   - A wire end in the middle of another wire without a junction does not connect. ERC reports it as an unconnected wire endpoint.
-- **Junctions:** at every T. Never at a plain corner.
+- **Junctions:** at every T. Never at a plain corner. KiCad joins a wire end or pin that lands on a wire even without a dot, so ERC and the netlist stay clean while the sheet reads as unconnected. Watch for: a pull-up dropping onto a line, a part with bridged pin pairs (tactile switch 1/2 and 3/4) wired through one pin to the next, and a power symbol and PWR_FLAG stacked on a wire end. The linter reports `junction-missing` (WARN), `junction-stray` and `wire-zero` (zero-length wires that scripts leave behind; delete them).
 - **Pins leave along their axis:** never place a part so its pin end lands on a wire running across the pin (a vertical C on a horizontal rail). Leave 1.27 mm and draw the stub along the pin direction. The linter reports it as `pin-axis`.
 - **Never pin to pin:** a power symbol, label, test point or other part never sits directly on a pin. `Sheet.gnd()` / `Sheet.supply()` take the *pin* coordinate and add the 1.27 mm wire themselves (`stub=STUB`). For other parts, draw the wire. The linter reports violations as `pin-stub`.
 - **Deleting a part:** also delete its wires, labels, junctions and no-connects, then re-run ERC. Dangling wires and stray labels are what get left behind.
